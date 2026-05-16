@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlappyTutoring</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to bottom, #38bdf8, #0f172a);
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    header {
+      width: 100%;
+      text-align: center;
+      padding: 18px;
+      background: rgba(0,0,0,0.3);
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    h1 {
+      margin: 0;
+      letter-spacing: 2px;
+    }
+
+    .container {
+      margin-top: 20px;
+      text-align: center;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      width: 360px;
+      margin-bottom: 10px;
+      font-weight: bold;
+      align-items: center;
+    }
+
+    .game-wrapper:fullscreen {
+      background: linear-gradient(to bottom, #38bdf8, #0f172a);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    canvas {
+      border-radius: 16px;
+      border: 2px solid rgba(255,255,255,0.2);
+      background: #7dd3fc;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+
+    button {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      background: white;
+      color: black;
+      font-weight: bold;
+      cursor: pointer;
+      margin-right: 6px;
+    }
+
+    button:hover {
+      transform: scale(1.05);
+    }
+
+    .hint {
+      opacity: 0.7;
+      margin-top: 10px;
+    }
+
+    .ui {
+      position: relative;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>FlappyTutoring</h1>
+</header>
+
+<div class="container game-wrapper" id="wrapper">
+
+  <div class="topbar ui">
+    <div>Flappy Bird</div>
+    <div id="score">Score: 0</div>
+  </div>
+
+  <canvas id="game" width="360" height="480"></canvas>
+
+  <p class="hint ui">Press SPACE / click to flap</p>
+
+  <div class="ui">
+    <button onclick="startGame()">Restart</button>
+    <button onclick="toggleFullscreen()">Fullscreen</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const scoreEl = document.getElementById("score");
+const wrapper = document.getElementById("wrapper");
+
+let bird, gravity, velocity, pipes, score, gameRunning;
+
+function reset() {
+  bird = { x: 80, y: 200, r: 14 };
+  gravity = 0.25;
+  velocity = 0;
+  pipes = [];
+  score = 0;
+  gameRunning = true;
+  scoreEl.textContent = "Score: 0";
+}
+
+function drawBird() {
+  ctx.fillStyle = "#FFD700";
+  ctx.beginPath();
+  ctx.arc(bird.x, bird.y, bird.r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "black";
+  ctx.beginPath();
+  ctx.arc(bird.x + 5, bird.y - 4, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPipes() {
+  pipes.forEach(p => {
+    ctx.fillStyle = "#22c55e";
+    ctx.fillRect(p.x, 0, p.w, p.top);
+    ctx.fillRect(p.x, p.bottom, p.w, canvas.height);
+  });
+}
+
+function updatePipes() {
+  if (pipes.length === 0 || pipes[pipes.length - 1].x < 220) {
+    let gap = 170;
+    let top = Math.random() * 140 + 60;
+
+    pipes.push({ x: 360, w: 55, top, bottom: top + gap, passed: false });
+  }
+
+  pipes.forEach(p => {
+    p.x -= 1.5;
+
+    if (!p.passed && p.x + p.w < bird.x) {
+      p.passed = true;
+      score++;
+      scoreEl.textContent = "Score: " + score;
+    }
+  });
+
+  if (pipes[0] && pipes[0].x < -80) pipes.shift();
+}
+
+function collision() {
+  if (bird.y + bird.r > canvas.height || bird.y - bird.r < 0) {
+    gameRunning = false;
+  }
+
+  pipes.forEach(p => {
+    if (
+      bird.x + bird.r > p.x &&
+      bird.x - bird.r < p.x + p.w &&
+      (bird.y - bird.r < p.top || bird.y + bird.r > p.bottom)
+    ) {
+      gameRunning = false;
+    }
+  });
+}
+
+function update() {
+  if (!gameRunning) return;
+
+  velocity += gravity;
+  bird.y += velocity;
+
+  updatePipes();
+  collision();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawBird();
+  drawPipes();
+
+  if (!gameRunning) {
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "white";
+    ctx.font = "24px Arial";
+    ctx.fillText("Game Over", 120, 220);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function flap() {
+  if (!gameRunning) return;
+  velocity = -6;
+}
+
+function startGame() {
+  reset();
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    wrapper.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.code === "Space") flap();
+  if (e.code === "Escape") document.exitFullscreen();
+});
+
+canvas.addEventListener("click", flap);
+
+reset();
+loop();
+</script>
+
+</body>
+</html>
